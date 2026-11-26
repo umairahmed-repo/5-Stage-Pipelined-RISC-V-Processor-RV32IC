@@ -99,3 +99,29 @@ One thing to verify: Your testbench must use the same VCD filename:
 $dumpfile("five_stage_waveform.vcd");
 
 Otherwise, update the GTKWave command in the README to match your actual filename.
+
+==========================
+Running Assembly Tests
+==========================
+
+The testbase/ directory contains assembly test programs and their corresponding machine-code files.
+
+Testbase Structure:
+
+- Each test consists of two files:
+    [name].s — RISC-V assembly source code.
+    [name]_binary.bin — Corresponding machine code.
+
+Example:
+
+testbase/
+├── fibonacci.s
+├── fibonacci_binary.bin
+├── factorial.s
+├── factorial_binary.bin
+└── ...
+
+Running a Test
+
+- Select the test you want to run from the testbase/ directory.
+- Copy its binary code to the project inst.bin file (the filename expected by the testbench).
