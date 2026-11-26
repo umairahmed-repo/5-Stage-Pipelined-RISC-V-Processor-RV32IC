@@ -18,7 +18,7 @@ module proj_hazardDetUnit (
 
 	always_comb begin
 
-		//nessary stall if lw instruction has a dependency in followind instruction
+		//nessary stall if lw instruction has a dependency in following instruction
 		if (((rdEx == rs1Id) || (rdEx == rs2Id)) && (rdEx != 5'b00000) && (opCodeEx == 7'b0000011)) 
 			hdStall = 1'b1;
 		else

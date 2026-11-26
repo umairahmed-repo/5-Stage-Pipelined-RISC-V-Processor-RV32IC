@@ -108,19 +108,13 @@ module proj_datapath (
 // IF/ID Pipeline Register
 //==========================//
 	
-	logic [95:0] muxOutIfidReg;
+	logic [95:0] ifidRegIn;
+	assign ifidRegIn = hdFlush ? {{pcPlus4, pcOut, 32'h0000033}} : {pcPlus4, pcOut, dpInstruction} ;
 
-	// mux to select either send inst in register, or stall or nop
-	proj_mux4x1 #(96) ifidRegMux (	.muxOut(muxOutIfidReg), 
-					.muxIn1({pcPlus4, pcOut, dpInstruction}), 
-					.muxIn2({ifidPcPlus4, ifidPcOut, ifidInstOut}), 
-					.muxIn3({pcPlus4, pcOut, 32'h0000033}), 
-					.muxIn4({pcPlus4, pcOut, 32'h0000033}), 
-					.muxSel({hdFlush,hdStall}));
-
-	register_async_rst #(96) ifidReg_1 (	.din(muxOutIfidReg), 
+	register_w_enable #(96) ifidReg_1 (	.din(ifidRegIn), 
 						.clk(clk), 
 						.rst_l(rst), 
+						.en(~hdStall),
 						.dout({ifidPcPlus4, ifidPcOut, ifidInstOut}));
 
 /////////////////////////////////////////////////////////////////////////////////////////////
@@ -157,28 +151,17 @@ module proj_datapath (
 // ID/EX Pipeline Register
 //==========================//
 
-	logic [159:0] muxOutIdexInstReg;
-	logic [19:0] muxOutIdexCtrlReg;
+	logic [159:0] idexRegInstin;
+	logic [19:0]  idexRegCtrlin;
 
 	// mux to select either send inst in register, or stall or nop
-	//Instruction and data mux
-	proj_mux4x1 #(160) idexRegInstMux (	.muxOut(muxOutIdexInstReg), 
-						.muxIn1({pumpMuxOut2, pumpMuxOut1, ifidPcPlus4, ifidPcOut, dcInstOut}), 
-						.muxIn2({pumpMuxOut2, pumpMuxOut1, ifidPcPlus4, ifidPcOut, 32'h0000033}), 
-						.muxIn3({pumpMuxOut2, pumpMuxOut1, ifidPcPlus4, ifidPcOut, 32'h0000033}), 
-						.muxIn4({pumpMuxOut2, pumpMuxOut1, ifidPcPlus4, ifidPcOut, 32'h0000033}), 
-						.muxSel({hdFlush,hdStall}));
+	// Instruction and data mux
+	assign idexRegInstin = (hdFlush | hdStall) ? {pumpMuxOut2, pumpMuxOut1, ifidPcPlus4, ifidPcOut, 32'h0000033} : {pumpMuxOut2, pumpMuxOut1, ifidPcPlus4, ifidPcOut, dcInstOut};
 
-	//constrol signals mux
-	proj_mux4x1 #(20) idexRegCtrlMux (	.muxOut(muxOutIdexCtrlReg), 
-						.muxIn1({dpStoreType, dpLoadType, dpWBSel, dpALUSel, dpRegWEn, dpMemRW, dpBSel, dpASel, dpBrUnsigned, dpPcSel, dpImmSel}), 
-						.muxIn2(20'b0), 
-						.muxIn3(20'b0), 
-						.muxIn4(20'b0), 
-						.muxSel({hdFlush,hdStall}));
+	// control signals mux
+	assign idexRegCtrlin = (hdFlush | hdStall) ? 20'b0 : {dpStoreType, dpLoadType, dpWBSel, dpALUSel, dpRegWEn, dpMemRW, dpBSel, dpASel, dpBrUnsigned, dpPcSel, dpImmSel} ;
 
-
-	register_async_rst #(180) idexReg_2 (	.din({muxOutIdexCtrlReg, muxOutIdexInstReg}), 
+	register_async_rst #(180) idexReg_2 (	.din({idexRegCtrlin, idexRegInstin}), 
 						.clk(clk), 
 						.rst_l(rst), 
 						.dout({idexStoreType, idexLoadType, idexWBSel, idexALUSel, idexRegWEn, idexMemRW, idexBSel, idexASel, idexBrUnsigned, idexPcSel, idexImmSel, idexRfDataOut2, idexRfDataOut1, idexPcPlus4, idexPcOut, idexInstOut}));
@@ -209,7 +192,6 @@ module proj_datapath (
 
 	// Send pcSel from main controller, send the branch pcSel only if branch instruction is encountered
 	// Branch pcSel is generated from the new controller in execute stage
-	// Jalr is also checked to send the 
 
 	proj_hazardDetUnit hazardDetUnit(	.hdStall(hdStall), 
 						.hdFlush(hdFlush), 
