@@ -62,23 +62,33 @@ module proj_forwardingUnit (
 	assign rs1Id = fuInstId[19:15];			//For double pumping, compare rdMem with rs1 and 2 of decode instrudction
 	assign rs2Id = fuInstId[24:20];
 
+	logic exUsesRs1, exUsesRs2;
+
 	always_comb
 	begin
+
+		// Allow list
+		// Forward only for opcodes that really used the operand
+		// Not every instruction has a real rs1/rs2 register field.
+		// In LUI, AUIPC and JAL, those instruction bits are part of the immediate,
+		// so rs1Ex/rs2Ex can hold a meaningless number that accidentally equals the rd of an instruction still in the pipeline.
+		// Forward only when the instruction in EX really reads that register:
+		// 		usesRs1Ex : R type, I type, LOAD, STORE, JALR   (A input is a register)
+		// 		usesRs2Ex : R type only                         (B input is a register; all others use an immediate)
 
 		//=============
 		//ALU Src1 MUX
 		//=============
 		
-		/* 
-		opCodeEx != 7'b1100011
-		added because in branch instructions ALU src 1 must be PC
-		No forwaring required for ALU
-		Must goto else block
-		*/
+		exUsesRs1 =	(opCodeEx == 7'b0110011) |		// R type
+				(opCodeEx == 7'b0010011) |		// I type
+                		(opCodeEx == 7'b0000011) |		// I type - Loads
+				(opCodeEx == 7'b0100011) |		// S type - Stores
+				(opCodeEx == 7'b1100111);		// I type - Jalr
 
-		if ((rdMem == rs1Ex) && (rdMem != 5'b00000)  && fuRegWEnMem && opCodeEx != 7'b1100011)			
+		if ((rdMem == rs1Ex) && (rdMem != 5'b00000)  && fuRegWEnMem && exUsesRs1)			
 			fuFwdMuxA = 2'b00; 		//Mem Fwd
-		else if ((rdWb == rs1Ex) && (rdWb != 5'b00000) && fuRegWEnWb && opCodeEx != 7'b1100011) 
+		else if ((rdWb == rs1Ex) && (rdWb != 5'b00000) && fuRegWEnWb && exUsesRs1) 
 			fuFwdMuxA = 2'b01;		//Wb Fwd
 		else
 			fuFwdMuxA = {1'b1, fuAsel};			//else use Asel from main controller
@@ -87,21 +97,11 @@ module proj_forwardingUnit (
 		//ALU Src2 MUX
 		//=============
 
-		/* 
-		opCodeEx != 7'b0010011
-		added because for all I type instructions, Immediate must be selected as RS2 of ALU
-		No forwaring of rs2 is required for ALU
-		Must goto else block
-		*/
+		exUsesRs2 = (opCodeEx == 7'b0110011);		// R type only
 
-		//jalr is also i type
-		//lw is also i type
-		//store and branch needs immediate
-
-										//I type 						//jalr
-		if ((rdMem == rs2Ex) && (rdMem != 5'b00000) && fuRegWEnMem && opCodeEx != 7'b0100011  && opCodeEx != 7'b1100011 && opCodeEx != 7'b0000011 && opCodeEx != 7'b0010011 && opCodeEx != 7'b1100111)
+		if ((rdMem == rs2Ex) && (rdMem != 5'b00000) && fuRegWEnMem && exUsesRs2)
 			fuFwdMuxB = 2'b00;	//Mem Fwd
-		else if ((rdWb == rs2Ex) && (rdWb != 5'b00000) && fuRegWEnWb && opCodeEx != 7'b0100011  && opCodeEx != 7'b1100011  && opCodeEx != 7'b0000011 && opCodeEx != 7'b0010011 && opCodeEx != 7'b1100111) 
+		else if ((rdWb == rs2Ex) && (rdWb != 5'b00000) && fuRegWEnWb && exUsesRs2) 
 			fuFwdMuxB = 2'b01; 	//Wb Fwd
 		else
 			fuFwdMuxB = {1'b1, fuBsel}; 		//else use Bsel from main controller
